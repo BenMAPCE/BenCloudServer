@@ -176,7 +176,7 @@ metadata:
   annotations:
     app.gitlab.com/app: ${CI_PROJECT_PATH_SLUG}
     app.gitlab.com/env: ${CI_ENVIRONMENT_SLUG}
-    alb.ingress.kubernetes.io/certificate-arn: ${CERTIFICATE_ARN}
+    alb.ingress.kubernetes.io/certificate-arn: ${CERTIFICATE_ARN_STG}
     alb.ingress.kubernetes.io/group.name: bencloud
     alb.ingress.kubernetes.io/group.order: "0"
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
