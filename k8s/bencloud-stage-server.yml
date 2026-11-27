@@ -174,16 +174,17 @@ metadata:
   name: bencloudserver-ingress
   namespace: benmap-stg
   annotations:
-    kubernetes.io/ingress.class: "nginx"
     app.gitlab.com/app: ${CI_PROJECT_PATH_SLUG}
     app.gitlab.com/env: ${CI_ENVIRONMENT_SLUG}
-    nginx.ingress.kubernetes.io/proxy-body-size: 100m
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-next-upstream-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-next-upstream-tries: "1"
+    alb.ingress.kubernetes.io/certificate-arn: ${CERTIFICATE_ARN}
+    alb.ingress.kubernetes.io/group.name: bencloud
+    alb.ingress.kubernetes.io/group.order: "0"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/target-type: ip
 spec:
+  ingressClassName: "alb"
   tls:
     - hosts:
         - stg.bencloud-stage.aws.epa.gov
