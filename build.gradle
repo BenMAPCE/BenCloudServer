@@ -85,6 +85,7 @@ dependencies {
 	testImplementation 'org.geotools.jdbc:gt-jdbc-postgis:33.1'
 	testImplementation(platform('org.junit:junit-bom:5.9.3'))
 	testImplementation('org.junit.jupiter:junit-jupiter')
+	testRuntimeOnly('org.junit.platform:junit-platform-launcher')
 }
 
 // As of R0.6.0 the BenCloudServer.jar supports the API server itself and also the task runner

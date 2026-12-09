@@ -52,9 +52,13 @@
 
         postgresql.password=password
 
+        cors.allowed.origins=http://localhost:8080
+
+    * `cors.allowed.origins` is needed when running the BenCloudApp UI with `quasar dev` (http://localhost:8080) against this API (http://localhost:4567). It is a comma-separated list of origins allowed to make cross-origin requests; `*` is not accepted. The same setting can be supplied as the `CORS_ALLOWED_ORIGINS` environment variable. Deployed environments serve the UI and API from the same origin and leave it unset.
+
 10. Debug BenCloudServer in VSCode
     * Navigate to BenCloudServer\src\main\java\gov\epa\bencloud\server. Right click BenCloudServer.java and debug
 11. Or, compile and run the API from the command line with the following commands
     * Change to the BenCloudServer folder
-    * gradle fatJar
+    * ./gradlew shadowJar
     * java -Xms3G -Xmx3G -XX:+UseG1GC -XX:MaxMetaspaceSize=1G -jar build/libs/BenCloudServer.jar
