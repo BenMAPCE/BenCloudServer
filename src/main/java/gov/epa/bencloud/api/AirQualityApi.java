@@ -77,6 +77,7 @@ import gov.epa.bencloud.api.model.AirQualityCellMetric;
 import gov.epa.bencloud.api.model.ValidationMessage;
 import gov.epa.bencloud.api.util.AirQualityUtil;
 import gov.epa.bencloud.api.util.UserIdUtil;
+import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.FilestoreUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
@@ -1695,6 +1696,8 @@ public class AirQualityApi {
 	 */
 	private static void setAirQualityLayersSortOrder(
 			String sortBy, Boolean descending, List<OrderField<?>> orderFields) {
+		// sortBy is client input: only ever use it as a validated, quoted identifier
+		sortBy = SortUtil.safeSortBy(sortBy);
 		
 		if (!"".equals(sortBy)) {
 			
@@ -1705,23 +1708,23 @@ public class AirQualityApi {
 			
 			switch (sortBy) {
 			case "name":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "grid_definition_name":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "cell_count":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "mean_value":
-				sortField = DSL.field(sortBy, Double.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			default:
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 			}
 			
@@ -1740,6 +1743,8 @@ public class AirQualityApi {
 	 */
 	private static void setAirQualityCellsSortOrder(
 			String sortBy, Boolean descending, List<OrderField<?>> orderFields) {
+		// sortBy is client input: only ever use it as a validated, quoted identifier
+		sortBy = SortUtil.safeSortBy(sortBy);
 		
 		if (null != sortBy) {
 			
@@ -1750,27 +1755,27 @@ public class AirQualityApi {
 			
 			switch (sortBy) {
 			case "grid_col":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "grid_row":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "seasonal_metric":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "annual_metric":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "value":
-				sortField = DSL.field(sortBy, Double.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 

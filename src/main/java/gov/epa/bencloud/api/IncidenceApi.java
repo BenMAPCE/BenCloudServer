@@ -69,6 +69,7 @@ import gov.epa.bencloud.api.model.HIFTaskConfig;
 import gov.epa.bencloud.api.model.PopulationCategoryKey;
 import gov.epa.bencloud.api.model.ValidationMessage;
 import gov.epa.bencloud.api.util.ApiUtil;
+import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.IncidenceUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
@@ -1727,6 +1728,8 @@ public class IncidenceApi {
 	 */
 	private static void setIncidenceCellsSortOrder(
 			String sortBy, Boolean descending, List<OrderField<?>> orderFields) {
+		// sortBy is client input: only ever use it as a validated, quoted identifier
+		sortBy = SortUtil.safeSortBy(sortBy);
 		
 		if (null != sortBy) {
 			
@@ -1737,32 +1740,32 @@ public class IncidenceApi {
 			
 			switch (sortBy) {
 			case "grid_col":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "grid_row":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "gender":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "race":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "ethnicity":
-				sortField = DSL.field(sortBy, Double.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 
 			case "type":
-				sortField = DSL.field(sortBy, Double.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				orderFields.add(sortField.sort(sortDirection));
 				break;
 

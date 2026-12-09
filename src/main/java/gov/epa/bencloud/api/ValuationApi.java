@@ -76,6 +76,7 @@ import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.IncidenceUtil;
 import gov.epa.bencloud.api.util.ValuationUtil;
 import gov.epa.bencloud.api.util.UserIdUtil;
+import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointGroupRecord;
@@ -1965,6 +1966,8 @@ public class ValuationApi {
 	 */
 	private static void setValuationFunctionSortOrder(
 			String sortBy, Boolean descending, List<OrderField<?>> orderFields) {
+		// sortBy is client input: only ever use it as a validated, quoted identifier
+		sortBy = SortUtil.safeSortBy(sortBy);
 		
 		if (!"".equals(sortBy)) {
 			
@@ -1975,30 +1978,31 @@ public class ValuationApi {
 			
 			switch (sortBy) {
 			case "name":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "grid_definition_name":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "cell_count":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "mean_value":
-				sortField = DSL.field(sortBy, Double.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			default:
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 			}
 			
 			orderFields.add(sortField.sort(sortDirection));
 			
 		} else {
-			orderFields.add(DSL.field("name", String.class.getName()).sort(SortOrder.ASC));	
+			// "name" alone is ambiguous in this query's joins
+			orderFields.add(SortUtil.sortField("endpoint_group_name").sort(SortOrder.ASC));
 		}
 	}
 

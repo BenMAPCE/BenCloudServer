@@ -74,6 +74,7 @@ import gov.epa.bencloud.api.util.AirQualityUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.UserIdUtil;
+import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.IncidenceDataset;
@@ -2694,6 +2695,8 @@ public class HIFApi {
 	 */
 	private static void setHealthImpactFunctionSortOrder(
 			String sortBy, Boolean descending, List<OrderField<?>> orderFields) {
+		// sortBy is client input: only ever use it as a validated, quoted identifier
+		sortBy = SortUtil.safeSortBy(sortBy);
 		
 		if (!"".equals(sortBy)) {
 			
@@ -2704,11 +2707,11 @@ public class HIFApi {
 			
 			switch (sortBy) {
 			case "endpoint_group_name":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			default:
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 			}
 			
