@@ -210,6 +210,7 @@ when viewing a shared result's function details).
   The default sort is on `name`, which is ambiguous in the query's join. BenCloudApp
   always sends `sortBy`, so the UI is unaffected.
 - **BenCloudApp sets `uid`, `displayname` and `ismemberof` request headers in every
-  build** (`src/boot/axios.js`: `test@test.com` / `BenMAP_Users`). In deployed
-  environments this is only safe if the WAM proxy replaces these headers rather than
-  forwarding the browser's values. Confirm with whoever manages WAM.
+  build** (`src/boot/axios.js`: `test@test.com` / `BenMAP_Users`). **Resolved, no
+  change needed:** confirmed (December 2026) that EPA's WAM proxy replaces the `uid`
+  and `ismemberof` headers, so browser-supplied values never reach the API in
+  deployed environments.
