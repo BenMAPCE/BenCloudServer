@@ -21,6 +21,7 @@ import gov.epa.bencloud.server.tasks.TaskWorker;
 import gov.epa.bencloud.server.util.ApplicationUtil;
 import gov.epa.bencloud.server.util.CorsUtil;
 import gov.epa.bencloud.server.util.HostValidationUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import spark.Request;
 import spark.Service;
 import spark.Spark;
@@ -104,6 +105,9 @@ public class BenCloudServer {
 		});
 		
 		benCloudService.after((request, response) -> {
+			// JSON hijacking defense: never return a bare top-level array from a GET
+			JsonEnvelopeUtil.wrapArrayBody(request, response);
+
 			String p = request.pathInfo().toLowerCase();
 			if(p != null && !p.contains("/completed") && !p.contains("/pending")) {
 				logAccess.info("{} RESPONSE {} {}, uid: {}, ismemberof: {}, status: {}", request.ip(),  request.requestMethod(), request.pathInfo(), request.headers("uid"), request.headers("ismemberof"), response.status());

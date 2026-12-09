@@ -30,7 +30,10 @@ public final class CorsUtil {
 	public static final String ALLOWED_ORIGINS_ENV = "CORS_ALLOWED_ORIGINS";
 
 	static final String ALLOWED_METHODS = "GET, POST, PUT, DELETE, OPTIONS";
-	static final String ALLOWED_HEADERS = "Content-Type, Accept";
+	// uid / displayname / ismemberof: BenCloudApp sends these on every request (they stand
+	// in for the WAM headers in local development). Only allowlisted origins get CORS
+	// headers at all, and deployed environments configure none.
+	static final String ALLOWED_HEADERS = "Content-Type, Accept, uid, displayname, ismemberof";
 	static final String MAX_AGE_SECONDS = "600";
 
 	private static volatile Set<String> allowedOrigins;
@@ -48,6 +51,8 @@ public final class CorsUtil {
 		String origin = request.headers("Origin");
 		if (isAllowedOrigin(origin, getAllowedOrigins())) {
 			response.header("Access-Control-Allow-Origin", origin);
+			// Let the UI read the JSON envelope marker on cross-origin (local dev) responses
+			response.header("Access-Control-Expose-Headers", JsonEnvelopeUtil.HEADER);
 		}
 	}
 

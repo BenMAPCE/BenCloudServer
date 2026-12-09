@@ -77,6 +77,7 @@ import gov.epa.bencloud.api.util.IncidenceUtil;
 import gov.epa.bencloud.api.util.ValuationUtil;
 import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointGroupRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetValuationResultsRecord;
@@ -296,7 +297,10 @@ public class ValuationApi {
 		
 		try {
 			response.type("application/json");
-			vfRecordsClean.formatJSON(response.raw().getWriter(), new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			java.io.Writer writer = response.raw().getWriter();
+			JsonEnvelopeUtil.startStreamedArray(response, writer);
+			vfRecordsClean.formatJSON(writer, new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			JsonEnvelopeUtil.endStreamedArray(writer);
 		} catch (Exception e) {
 			log.error("Error in Valuation export", e);
 		} finally {

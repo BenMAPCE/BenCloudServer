@@ -75,6 +75,7 @@ import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.IncidenceDataset;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointGroupRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointRecord;
@@ -325,8 +326,11 @@ public class HIFApi {
 		
 			//TODO: Can we remove percentiles?
 			response.type("application/json");
-			hifRecords.formatJSON(response.raw().getWriter(),
+			java.io.Writer writer = response.raw().getWriter();
+			JsonEnvelopeUtil.startStreamedArray(response, writer);
+			hifRecords.formatJSON(writer,
 					new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			JsonEnvelopeUtil.endStreamedArray(writer);
 			
 		} catch(DataAccessException e) {
 			e.printStackTrace();
@@ -2409,7 +2413,8 @@ public class HIFApi {
 		}
 		
 		response.type("application/json");
-		return groups;
+		// Return a String so the JSON envelope after-filter can wrap the array
+		return groups.toString();
 	}
 
 	/**

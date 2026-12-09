@@ -44,6 +44,7 @@ import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.ExposureUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.ExposureResultDatasetRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetExposureResultsRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetHifResultsRecord;
@@ -178,7 +179,8 @@ public class ExposureApi {
 		}
 		
 		response.type("application/json");
-		return groups;
+		// Return a String so the JSON envelope after-filter can wrap the array
+		return groups.toString();
 	}
 
 	/**
@@ -301,8 +303,11 @@ public class ExposureApi {
 			}
 		
 			response.type("application/json");
-			efRecords.formatJSON(response.raw().getWriter(),
+			java.io.Writer writer = response.raw().getWriter();
+			JsonEnvelopeUtil.startStreamedArray(response, writer);
+			efRecords.formatJSON(writer,
 					new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			JsonEnvelopeUtil.endStreamedArray(writer);
 			
 		} catch(DataAccessException e) {
 			e.printStackTrace();

@@ -17,7 +17,7 @@ Related: `CODE_REVIEW_FINDINGS.md` (earlier code review; CORS overlaps with item
 |---|---|---|---|---|---|
 | 1 | CORS misconfiguration | Medium | 2 | Real | Fixed |
 | 2 | DNS rebinding (no Host header validation) | Medium | 1 | Real | Fixed; allowlist set for dev, stage and prod |
-| 3 | JSON hijacking (top-level JSON arrays on GET) | Medium | 15 | Real | Open (needs BenCloudApp change) |
+| 3 | JSON hijacking (top-level JSON arrays on GET) | Medium | 15 | Real | Fixed (server + BenCloudApp; deploy UI first) |
 | 4 | Personally identifiable information exposed | High | 8 | Partly real (user IDs); demographic and author fields are false positives | Fixed (user IDs); false positives documented |
 | 5 | SQL injection via `Via` header | High | 2 | Likely false positive | Write-up below; slow response trimmed |
 | 6 | Shellshock via `accept` / `via` headers | High | 3 | Likely false positive | Write-up below; slow response trimmed |
@@ -91,10 +91,28 @@ manifest. If prod's ingress hostname or public hostname changes, update
 - `/api/valuation-result-datasets/{id}`
 - `/api/valuation-result-datasets/{id}/contents`
 
-**Proposed fix.** Wrap responses in an object (for example `{"data": [...]}`). This
-is a breaking API change: BenCloudApp must be updated in the same release. Modern
-browsers already block the classic array-constructor attack, but scanners
-generally only clear the finding when the response is wrapped.
+**Fix.** Every GET response that is a top-level JSON array is now returned as
+`{"data": [...]}` with an `X-Json-Envelope: data` header. This covers the 15 flagged
+endpoints plus 9 more that also returned arrays: `/grid-definitions-info`,
+`/grid-definitions/{id}/contents`, `/health-effect-groups`, `/exposure-function-groups/{ids}`,
+`/incidence-dataset-years`, `/health-impact-result-datasets`,
+`/health-impact-result-datasets/{id}`, `/health-impact-result-datasets/{id}/contents`,
+and `/valuation-result-datasets`.
+
+- `JsonEnvelopeUtil.wrapArrayBody` runs as an after-filter in `BenCloudServer` and wraps
+  String responses (GET only, JSON or unset content type).
+- The three streamed `.../contents` endpoints (HIF, valuation, exposure) write the
+  envelope themselves with `startStreamedArray` / `endStreamedArray`.
+- `getSelectedHifGroups` and `getSelectedExposureGroups` return their JSON as a String so
+  the after-filter can wrap it.
+- CORS exposes `X-Json-Envelope` to allowlisted origins (local development).
+
+**BenCloudApp.** A global axios response interceptor in `src/boot/axios.js` unwraps
+responses carrying the header, so no call site changes. It passes other responses
+through unchanged, so the UI change works against both the old and new server.
+
+**Deploy order.** Deploy the BenCloudApp change before (or together with) this server
+change. A new server with an old UI breaks every list in the UI.
 
 ## 4. Personally identifiable information exposed — High (8)
 
@@ -185,3 +203,13 @@ The owner's `user_id` is already masked in both responses; the function definiti
 themselves are still visible. Before adding the filters, confirm that BenCloudApp never
 needs to load a private function through another user's shared result (for example,
 when viewing a shared result's function details).
+
+### Also found (not from the scan)
+
+- **`/api/valuation-functions-by-health-effect` returns 500 when `sortBy` is omitted.**
+  The default sort is on `name`, which is ambiguous in the query's join. BenCloudApp
+  always sends `sortBy`, so the UI is unaffected.
+- **BenCloudApp sets `uid`, `displayname` and `ismemberof` request headers in every
+  build** (`src/boot/axios.js`: `test@test.com` / `BenMAP_Users`). In deployed
+  environments this is only safe if the WAM proxy replaces these headers rather than
+  forwarding the browser's values. Confirm with whoever manages WAM.
