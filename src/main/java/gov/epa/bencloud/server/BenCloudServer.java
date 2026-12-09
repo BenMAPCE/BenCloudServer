@@ -20,6 +20,7 @@ import gov.epa.bencloud.server.routes.ApiRoutes;
 import gov.epa.bencloud.server.tasks.TaskWorker;
 import gov.epa.bencloud.server.util.ApplicationUtil;
 import gov.epa.bencloud.server.util.CorsUtil;
+import gov.epa.bencloud.server.util.HostValidationUtil;
 import spark.Request;
 import spark.Service;
 import spark.Spark;
@@ -79,7 +80,15 @@ public class BenCloudServer {
 
 		final Config config = new BenCloudConfigFactory().build();
 
+		HostValidationUtil.logConfiguration();
+
 		benCloudService.before((request, response) -> {
+			// DNS rebinding defense: refuse requests addressed to a hostname that isn't ours
+			if (!HostValidationUtil.isRequestAllowed(request)) {
+				response.type("application/json");
+				benCloudService.halt(400, "{\"message\":\"Invalid Host header\"}");
+			}
+
 			CorsUtil.applyResponseHeaders(request, response);
 			response.header("Content-Security-Policy", "default-src 'self';");
 			

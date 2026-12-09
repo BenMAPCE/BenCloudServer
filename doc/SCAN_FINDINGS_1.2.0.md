@@ -15,8 +15,8 @@ Related: `CODE_REVIEW_FINDINGS.md` (earlier code review; CORS overlaps with item
 
 | # | Finding | Severity | Count | Assessment | Status |
 |---|---|---|---|---|---|
-| 1 | CORS misconfiguration | Medium | 2 | Real | In progress |
-| 2 | DNS rebinding (no Host header validation) | Medium | 1 | Real | Open |
+| 1 | CORS misconfiguration | Medium | 2 | Real | Fixed |
+| 2 | DNS rebinding (no Host header validation) | Medium | 1 | Real | Fixed; allowlist set for dev, stage and prod |
 | 3 | JSON hijacking (top-level JSON arrays on GET) | Medium | 15 | Real | Open (needs BenCloudApp change) |
 | 4 | Personally identifiable information exposed | High | 8 | Probably real (evidence needed) | Open |
 | 5 | SQL injection via `Via` header | High | 2 | Likely false positive | Open (needs write-up) |
@@ -48,8 +48,28 @@ Endpoint: `GET /api/grid-definitions` (applies to every route).
 
 **Cause.** The server never validates the `Host` header.
 
-**Proposed fix.** Return 400 when `Host` (or `X-Forwarded-Host` when behind the ALB)
-is not in a configured allowlist of hostnames for the environment.
+**Mitigating factor.** The Kubernetes ingress (nginx at scan time, ALB since
+November 2026) only routes requests whose Host matches the environment's hostname.
+However, `X-Forwarded-Host` is passed through, and the embedded Jetty server uses it
+in place of Host.
+
+**Fix.** `HostValidationUtil` returns 400 when `Host` or `X-Forwarded-Host` is not in
+the allowlist from `allowed.hosts` (property) or `ALLOWED_HOSTS` (env var). A bare IP
+address in `Host` is accepted because load balancer and Kubernetes health checks
+address the pod by IP, and a rebinding attack needs a DNS name. The check is disabled
+when no allowlist is configured, so each deployed environment must set
+`ALLOWED_HOSTS` to its hostname(s), including any public hostname the WAM proxy
+forwards in `X-Forwarded-Host`.
+
+| Environment | Where it is set | Allowed hosts |
+|---|---|---|
+| dev | `ALLOWED_HOSTS` env var in `k8s/bencloud-dev-server.yml` | `dev.bencloud-dev.aws.epa.gov,benmapdev.epa.gov` |
+| stage and prod | `allowed.hosts`, appended to `bencloud-server.properties` by the `build_stage_jars` CI job from `STAGE_PROD_ALLOWED_HOSTS` | `stg.bencloud-stage.aws.epa.gov,benmapstg.epa.gov,prd.bencloud-prod.aws.epa.gov,benmap.epa.gov` |
+
+Stage images are promoted to prod by a separate deploy-only repo with its own
+manifests, so the stage/prod list is baked into the image rather than set in a
+manifest. If prod's ingress hostname or public hostname changes, update
+`STAGE_PROD_ALLOWED_HOSTS` or every prod request will be rejected with a 400.
 
 ## 3. JSON hijacking — Medium (15)
 
