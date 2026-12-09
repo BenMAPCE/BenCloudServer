@@ -25,6 +25,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.util.RawValue;
 
 import gov.epa.bencloud.api.CoreApi;
+import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.api.HIFApi;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.tasks.model.Task;
@@ -289,6 +290,7 @@ public class TaskQueue {
 		//log.info("getPendingTasks");
 //		log.info("userIdentifier: " + userIdentifier);
 		String userId = userProfile.get().getId();
+		UserIdUtil.Viewer viewer = UserIdUtil.Viewer.of(userProfile);
 		boolean showAll;
 		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssZ");
 		ZoneId zoneId = ZoneId.systemDefault();
@@ -329,7 +331,7 @@ public class TaskQueue {
 						tasks = mapper.createArrayNode();
 						batchTask.put("batch_task_name", batchRecord.getValue(TASK_BATCH.NAME));
 						batchTask.put("batch_task_id", batchRecord.getValue(TASK_BATCH.ID));
-						batchTask.put("batch_task_user_id", batchRecord.getValue(TASK_BATCH.USER_ID));
+						batchTask.put("batch_task_user_id", viewer.visibleUserId(batchRecord.getValue(TASK_BATCH.USER_ID)));
 
 						int id = batchRecord.getValue(TASK_BATCH.ID);
 
@@ -352,7 +354,7 @@ public class TaskQueue {
 							task.put("task_uuid", record.getValue(TASK_QUEUE.TASK_UUID));
 							task.put("task_submitted_date", record.getValue(TASK_QUEUE.TASK_SUBMITTED_DATE).atZone(zoneId).format(formatter));
 							task.put("task_type", record.getValue(TASK_QUEUE.TASK_TYPE));
-							task.put("task_user_id", record.getValue(TASK_QUEUE.USER_ID));
+							task.put("task_user_id", viewer.visibleUserId(record.getValue(TASK_QUEUE.USER_ID)));
 
 							wrappedObject = mapper.createObjectNode();
 
@@ -426,7 +428,7 @@ public class TaskQueue {
 								task.put("task_status_message", taskStatusMessage);
 								task.put("task_progress_message", taskProgressMessage);
 								task.put("task_percentage", 100);
-								task.put("task_user_id", record.getValue(TASK_COMPLETE.USER_ID));
+								task.put("task_user_id", viewer.visibleUserId(record.getValue(TASK_COMPLETE.USER_ID)));
 
 								wrappedObject = mapper.createObjectNode();
 

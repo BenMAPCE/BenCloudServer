@@ -59,6 +59,7 @@ import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.ExposureUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.ValuationUtil;
+import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetExposureResultsRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetHifResultsRecord;
@@ -539,6 +540,17 @@ public class TaskApi {
 			return CoreApi.getErrorResponse(request, response, 400, "Unable to build response"); 
 		}
 
+		// The embedded function records include the owner's user_id
+		UserIdUtil.Viewer viewer = UserIdUtil.Viewer.of(userProfile);
+		for (BatchHIFGroup hifGroup : b.batchHifGroups) {
+			for (HIFConfig hif : hifGroup.hifs) {
+				UserIdUtil.mask(hif.hifRecord, viewer);
+				for (ValuationConfig vf : hif.valuationFunctions) {
+					UserIdUtil.mask(vf.vfRecord, viewer);
+				}
+			}
+		}
+
 		b.gridDefinitionId = gridDefinitionId;
 		b.pollutantId = pollutantId;
 		b.limitToGridId = limitToGridId;
@@ -782,6 +794,7 @@ public class TaskApi {
 
 	public static ObjectNode getBatchTaskScenarios(Request request, Response response, Optional<UserProfile> userProfile) {	
 		String userId = userProfile.get().getId();
+		UserIdUtil.Viewer viewer = UserIdUtil.Viewer.of(userProfile);
 		boolean showAll;
 		int batchTaskId;
 
@@ -821,7 +834,7 @@ public class TaskApi {
 						tasks = mapper.createArrayNode();
 						data.put("batch_task_name", batchRecord.getValue(TASK_BATCH.NAME));
 						data.put("batch_task_id", batchRecord.getValue(TASK_BATCH.ID));
-						data.put("batch_task_user_id", batchRecord.getValue(TASK_BATCH.USER_ID));
+						data.put("batch_task_user_id", viewer.visibleUserId(batchRecord.getValue(TASK_BATCH.USER_ID)));
 						JSON batchParams = batchRecord.getValue(TASK_BATCH.PARAMETERS, JSON.class);
 						ObjectMapper batchMapper = new ObjectMapper();
 						JsonNode batchParamsNode = batchMapper.readTree(batchParams.data());
@@ -871,7 +884,7 @@ public class TaskApi {
 							task.put("task_name", record.getValue(TASK_COMPLETE.TASK_NAME));
 							task.put("task_uuid", record.getValue(TASK_COMPLETE.TASK_UUID));
 							task.put("task_type", record.getValue(TASK_COMPLETE.TASK_TYPE));
-							task.put("task_user_id", record.getValue(TASK_COMPLETE.USER_ID));
+							task.put("task_user_id", viewer.visibleUserId(record.getValue(TASK_COMPLETE.USER_ID)));
 							
 
 							JsonNode json = null;

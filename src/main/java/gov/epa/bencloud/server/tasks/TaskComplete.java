@@ -30,6 +30,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import gov.epa.bencloud.api.CoreApi;
+import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.tasks.model.Task;
@@ -169,6 +170,7 @@ public class TaskComplete {
 //		log.info("sortDirection: " + postParameters.get("sortDirection")[0]);
 
 		String userId = userProfile.get().getId();
+		UserIdUtil.Viewer viewer = UserIdUtil.Viewer.of(userProfile);
 		boolean showAll;
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssZ");
 				ZoneId zoneId = ZoneId.systemDefault();
@@ -205,7 +207,7 @@ public class TaskComplete {
 				tasks = mapper.createArrayNode();
 				batchTask.put("batch_task_name", batchRecord.getValue(TASK_BATCH.NAME));
 				batchTask.put("batch_task_id", batchRecord.getValue(TASK_BATCH.ID));
-				batchTask.put("batch_task_user_id", batchRecord.getValue(TASK_BATCH.USER_ID));
+				batchTask.put("batch_task_user_id", viewer.visibleUserId(batchRecord.getValue(TASK_BATCH.USER_ID)));
 
 				JSON batchParams = batchRecord.getValue(TASK_BATCH.PARAMETERS, JSON.class);
 				ObjectMapper batchMapper = new ObjectMapper();
@@ -283,7 +285,7 @@ public class TaskComplete {
 						batchCompletedDate = record.getValue(TASK_COMPLETE.TASK_COMPLETED_DATE);
 					}
 					
-					task.put("task_user_id", record.getValue(TASK_COMPLETE.USER_ID));
+					task.put("task_user_id", viewer.visibleUserId(record.getValue(TASK_COMPLETE.USER_ID)));
 					
 					wrappedObject = mapper.createObjectNode();
 					try {

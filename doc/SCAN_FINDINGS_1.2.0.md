@@ -18,9 +18,9 @@ Related: `CODE_REVIEW_FINDINGS.md` (earlier code review; CORS overlaps with item
 | 1 | CORS misconfiguration | Medium | 2 | Real | Fixed |
 | 2 | DNS rebinding (no Host header validation) | Medium | 1 | Real | Fixed; allowlist set for dev, stage and prod |
 | 3 | JSON hijacking (top-level JSON arrays on GET) | Medium | 15 | Real | Open (needs BenCloudApp change) |
-| 4 | Personally identifiable information exposed | High | 8 | Probably real (evidence needed) | Open |
-| 5 | SQL injection via `Via` header | High | 2 | Likely false positive | Open (needs write-up) |
-| 6 | Shellshock via `accept` / `via` headers | High | 3 | Likely false positive | Open (needs write-up) |
+| 4 | Personally identifiable information exposed | High | 8 | Partly real (user IDs); demographic and author fields are false positives | Fixed (user IDs); false positives documented |
+| 5 | SQL injection via `Via` header | High | 2 | Likely false positive | Write-up below; slow response trimmed |
+| 6 | Shellshock via `accept` / `via` headers | High | 3 | Likely false positive | Write-up below; slow response trimmed |
 
 ## 1. CORS misconfiguration — Medium (2)
 
@@ -109,15 +109,39 @@ Endpoints:
 - `/api/health-impact-functions/{id}`
 - `/api/valuation-functions`
 
-**Likely cause (unconfirmed without evidence).** Responses include `user_id` values
-(WAM user IDs) for other users' shared records. Examples:
-`AirQualityApi` (`AIR_QUALITY_LAYER.USER_ID`), the HIF and valuation function lists,
-and `task_user_id` / `batch_task_user_id` in `TaskApi`. Some endpoints also use
-`select(asterisk())`, which returns every column, including `TASK_LOG` JSON.
+**Analysis.** Two kinds of data match the scanner's description:
 
-**Proposed fix.** Remove or mask other users' `user_id` in responses (return an
-`is_owner` flag if the UI needs one), and replace `asterisk()` projections with
-explicit column lists.
+1. **Owner user IDs (real).** Six of the endpoints returned `user_id` (a WAM user ID)
+   for records shared by other users: both air-quality endpoints, both HIF function
+   endpoints, valuation functions, and batch-task-config (inside the embedded
+   `hifRecord` / `vfRecord` maps).
+2. **Demographic categories and study authors (false positive).** Two of the flagged
+   endpoints return no user information at all:
+   `/api/exposure-result-datasets/{id}/contents` (grid cells, race / ethnicity /
+   gender group names, air-quality values, population counts) and
+   `/api/health-impact-function-groups/{id}` (function definitions built field by
+   field, with no `user_id`). What all eight endpoints have in common is
+   `race`, `ethnicity`, `gender` and/or `author` fields. These are population-level
+   categories describing subgroups in modeled results, and the authors of published
+   epidemiology studies. Neither identifies a BenMAP user or any individual.
+
+**Fix.** `UserIdUtil` applies one rule to every response field that carries a
+record owner's user ID (`user_id`, `task_user_id`, `batch_task_user_id`): it is
+returned only to the owner and to admins, and is null for everyone else. This
+matches the UI, which only shows the owner column in the admin "Show all" view.
+Applied to:
+
+- `/api/air-quality-data`, `/api/air-quality-data-by-metric`
+- `/api/health-impact-functions`, `/api/health-impact-functions/{id}`
+- `/api/valuation-functions`
+- `/api/batch-task-config` (`hifRecord` and `vfRecord` maps)
+- `/api/health-impact-result-datasets`, `/api/valuation-result-datasets`
+- Task lists (`/api/batch-tasks/pending`, `/api/batch-tasks/completed`, batch task
+  scenarios). These already only return the caller's own batches unless an admin
+  asks for "Show all"; the helper is applied as defense in depth.
+
+The demographic and author fields are unchanged and should be recorded as false
+positives.
 
 ## 5. SQL injection via `Via` header — High (2)
 
@@ -134,7 +158,9 @@ The scanner appended MySQL `sleep(10)` payloads to the `Via` header.
   visible dataset, so response times are naturally slow and variable. A blind
   timing test will misread that as injection.
 
-Trimming these endpoints' columns (finding 4) should also remove the timing signal.
+Both endpoints now return explicit columns without `task_log` and with other users'
+`user_id` masked, which should also remove the timing signal. (Neither is used by
+BenCloudApp.)
 
 ## 6. Shellshock via `accept` / `via` headers — High (3)
 
@@ -145,3 +171,17 @@ Endpoints: `/api/health-impact-result-datasets` (`accept`, `via`),
 application. No request data is passed to bash, CGI or environment variables. This
 is the same pair of slow endpoints as finding 5, which points to the same timing
 artifact.
+
+## Related issues found during remediation (not from the scan)
+
+Found while fixing finding 4. Not yet fixed.
+
+| Endpoint | Issue | Proposed fix |
+|---|---|---|
+| `GET /api/health-impact-functions/{id}` (`HIFApi.getHealthImpactFunction`) | No sharing check: any user can fetch another user's private health impact function by ID. | Add the standard filter (`SHARE_SCOPE = SHARING_ALL` or `USER_ID = caller`, admins exempt) and return 404 otherwise. |
+| `GET /api/valuation-functions` (`ValuationApi.getAllValuationFunctions`) | Returns every non-archived valuation function, including other users' private ones. | Add the same filter to the query. |
+
+The owner's `user_id` is already masked in both responses; the function definitions
+themselves are still visible. Before adding the filters, confirm that BenCloudApp never
+needs to load a private function through another user's shared result (for example,
+when viewing a shared result's function details).

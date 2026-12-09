@@ -75,6 +75,7 @@ import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.IncidenceUtil;
 import gov.epa.bencloud.api.util.ValuationUtil;
+import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointGroupRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointRecord;
@@ -569,6 +570,8 @@ public class ValuationApi {
 		} catch (DataAccessException e) {
 			log.error("Error getAllValuationFunctions", e);
 		}
+
+		UserIdUtil.mask(valuationRecords, VALUATION_FUNCTION.USER_ID, UserIdUtil.Viewer.of(userProfile));
 		
 		response.type("application/json");
 		return valuationRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
@@ -1781,12 +1784,22 @@ public class ValuationApi {
 					.or(VALUATION_RESULT_DATASET.USER_ID.eq(userId)));
 		}
 
-		Result<Record> valuationDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
-				.select(VALUATION_RESULT_DATASET.asterisk())
+		// Explicit columns: omit the large task_log JSON
+		Result<? extends Record> valuationDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
+				.select(VALUATION_RESULT_DATASET.ID
+						, VALUATION_RESULT_DATASET.TASK_UUID
+						, VALUATION_RESULT_DATASET.HIF_RESULT_DATASET_ID
+						, VALUATION_RESULT_DATASET.NAME
+						, VALUATION_RESULT_DATASET.VARIABLE_DATASET_ID
+						, VALUATION_RESULT_DATASET.USER_ID
+						, VALUATION_RESULT_DATASET.SHARING_SCOPE
+						, VALUATION_RESULT_DATASET.GRID_DEFINITION_ID)
 				.from(VALUATION_RESULT_DATASET)
 				.where(filterCondition)
 				.orderBy(VALUATION_RESULT_DATASET.NAME)
 				.fetch();
+
+		UserIdUtil.mask(valuationDatasetRecords, VALUATION_RESULT_DATASET.USER_ID, UserIdUtil.Viewer.of(userProfile));
 
 		response.type("application/json");
 		return valuationDatasetRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));

@@ -76,6 +76,7 @@ import gov.epa.bencloud.api.model.AirQualityCell;
 import gov.epa.bencloud.api.model.AirQualityCellMetric;
 import gov.epa.bencloud.api.model.ValidationMessage;
 import gov.epa.bencloud.api.util.AirQualityUtil;
+import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.FilestoreUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
@@ -324,6 +325,8 @@ public class AirQualityApi {
 		
 		//System.out.println("aqRecords: " + aqRecords.size());
 
+		UserIdUtil.mask(aqRecords, AIR_QUALITY_LAYER.USER_ID, UserIdUtil.Viewer.of(userProfile));
+
 		ObjectMapper mapper = new ObjectMapper();
 		ObjectNode data = mapper.createObjectNode();
 		
@@ -469,6 +472,8 @@ public class AirQualityApi {
 				.fetch();
 		
 		//System.out.println("aqRecords: " + aqRecords.size());
+
+		UserIdUtil.mask(aqRecords, AIR_QUALITY_LAYER.USER_ID, UserIdUtil.Viewer.of(userProfile));
 
 		ObjectMapper mapper = new ObjectMapper();
 		ObjectNode data = mapper.createObjectNode();

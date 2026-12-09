@@ -73,6 +73,7 @@ import gov.epa.bencloud.api.model.ValidationMessage;
 import gov.epa.bencloud.api.util.AirQualityUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
+import gov.epa.bencloud.api.util.UserIdUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.IncidenceDataset;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointGroupRecord;
@@ -708,6 +709,8 @@ public class HIFApi {
 				.offset((page * rowsPerPage) - rowsPerPage)
 				.limit(rowsPerPage)
 				.fetch();
+
+		UserIdUtil.mask(hifRecords, HEALTH_IMPACT_FUNCTION.USER_ID, UserIdUtil.Viewer.of(userProfile));
 		
 		ObjectMapper mapper = new ObjectMapper();
 		ObjectNode data = mapper.createObjectNode();
@@ -2497,6 +2500,8 @@ public class HIFApi {
 			return CoreApi.getErrorResponseNotFound(request, response);
 		}
 
+		UserIdUtil.mask(hifRecords, HEALTH_IMPACT_FUNCTION.USER_ID, UserIdUtil.Viewer.of(userProfile));
+
 		response.type("application/json");
 		return hifRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
 	}
@@ -2581,12 +2586,24 @@ public class HIFApi {
 					.or(HIF_RESULT_DATASET.USER_ID.eq(userId)));
 		}
 
-		Result<Record> hifDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
-				.select(HIF_RESULT_DATASET.asterisk())
+		// Explicit columns: omit the large task_log JSON
+		Result<? extends Record> hifDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
+				.select(HIF_RESULT_DATASET.ID
+						, HIF_RESULT_DATASET.TASK_UUID
+						, HIF_RESULT_DATASET.NAME
+						, HIF_RESULT_DATASET.POPULATION_DATASET_ID
+						, HIF_RESULT_DATASET.POPULATION_YEAR
+						, HIF_RESULT_DATASET.BASELINE_AQ_LAYER_ID
+						, HIF_RESULT_DATASET.SCENARIO_AQ_LAYER_ID
+						, HIF_RESULT_DATASET.USER_ID
+						, HIF_RESULT_DATASET.SHARING_SCOPE
+						, HIF_RESULT_DATASET.GRID_DEFINITION_ID)
 				.from(HIF_RESULT_DATASET)
 				.where(filterCondition)
 				.orderBy(HIF_RESULT_DATASET.NAME)
 				.fetch();
+
+		UserIdUtil.mask(hifDatasetRecords, HIF_RESULT_DATASET.USER_ID, UserIdUtil.Viewer.of(userProfile));
 
 		response.type("application/json");
 		return hifDatasetRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
