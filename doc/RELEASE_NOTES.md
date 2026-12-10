@@ -1,7 +1,14 @@
 # BenMAP Cloud - Release Notes
 See additional BenMAP Cloud information on [www.epa.gov](https://www.epa.gov/benmap/benmap-cloud).
 
-## In Development 2026-??-?? | [API v1.2.0 and DB 99](https://github.com/BenMAPCE/BenCloudServer/tree/develop) | [UI v1.2.0](https://github.com/BenMAPCE/BenCloudApp/tree/develop)
+## Undeployed 2026-??-?? | [API v1.2.1 and DB 99](https://github.com/BenMAPCE/BenCloudServer/tree/develop) | [UI v1.2.1](https://github.com/BenMAPCE/BenCloudApp/tree/develop)
+
+### Minor version update
+
+* Miscellaneous fixes
+* Updated dependencies
+
+## Unreleased 2026-07-23 | [API v1.2.0 and DB 99](https://github.com/BenMAPCE/BenCloudServer/tree/develop) | [UI v1.2.0](https://github.com/BenMAPCE/BenCloudApp/tree/develop)
 
 ### New Features and Improvements
 
