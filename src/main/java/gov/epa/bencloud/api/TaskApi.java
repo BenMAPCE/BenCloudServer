@@ -56,6 +56,7 @@ import gov.epa.bencloud.api.model.HIFConfig;
 import gov.epa.bencloud.api.model.HIFTaskConfig;
 import gov.epa.bencloud.api.model.HIFTaskLog;
 import gov.epa.bencloud.api.util.ApiUtil;
+import gov.epa.bencloud.api.util.AccessUtil;
 import gov.epa.bencloud.api.util.ExposureUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.ValuationUtil;
@@ -1273,6 +1274,11 @@ public class TaskApi {
 			return;
 		}
 		
+		if (!canExportBatch(batchId, uuidType, taskUuid, userProfile)) {
+			response.status(400);
+			return;
+		}
+
 		BatchTaskConfig batchTaskConfig = getTaskBatchConfigFromDb(batchId);
 		if(batchTaskConfig==null) {
 			response.status(400);
@@ -1741,6 +1747,22 @@ public class TaskApi {
 	}
 	
 	/**
+	 * @return true if the caller may export results from this batch: they can see the batch,
+	 *         and any task uuid used to narrow the export belongs to it
+	 */
+	private static boolean canExportBatch(Integer batchId, String uuidType, String taskUuid,
+			Optional<UserProfile> userProfile) {
+		if (!AccessUtil.canView(TASK_BATCH, TASK_BATCH.ID, TASK_BATCH.USER_ID, TASK_BATCH.SHARING_SCOPE, batchId, userProfile)) {
+			return false;
+		}
+		if ("H".equals(uuidType) || "V".equals(uuidType) || "E".equals(uuidType)) {
+			return DSL.using(JooqUtil.getJooqConfiguration()).fetchExists(TASK_COMPLETE,
+					TASK_COMPLETE.TASK_UUID.eq(taskUuid).and(TASK_COMPLETE.TASK_BATCH_ID.eq(batchId)));
+		}
+		return true;
+	}
+
+	/**
 	 * @param task batch id
 	 * @return a batch task configuration from a given task batch id.
 	 */
@@ -1872,6 +1894,10 @@ public class TaskApi {
 				return CoreApi.getErrorResponseInvalidId(request, response);
 			}
 			
+			if (!canExportBatch(batchId, uuidType, taskUuid, userProfile)) {
+				return CoreApi.getErrorResponseNotFound(request, response);
+			}
+
 			BatchTaskConfig batchTaskConfig = getTaskBatchConfigFromDb(batchId);
 			if(batchTaskConfig==null) {
 				return CoreApi.getErrorResponseNotFound(request, response);
@@ -1938,6 +1964,10 @@ public class TaskApi {
 			} catch (NumberFormatException e) {
 				e.printStackTrace();
 				return CoreApi.getErrorResponseInvalidId(request, response);
+			}
+
+			if (!AccessUtil.canView(TASK_BATCH, TASK_BATCH.ID, TASK_BATCH.USER_ID, TASK_BATCH.SHARING_SCOPE, batchTaskId, userProfile)) {
+				return CoreApi.getErrorResponseNotFound(request, response);
 			}
 
 			DSLContext create = DSL.using(JooqUtil.getJooqConfiguration("BenMAP JDBC"));

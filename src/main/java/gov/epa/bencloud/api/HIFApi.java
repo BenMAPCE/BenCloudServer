@@ -74,6 +74,7 @@ import gov.epa.bencloud.api.util.AirQualityUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.UserIdUtil;
+import gov.epa.bencloud.api.util.AccessUtil;
 import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
@@ -138,6 +139,11 @@ public class HIFApi {
 			return;
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
+			CoreApi.getErrorResponseInvalidId(request, response);
+			return;
+		}
+
+		if (!AccessUtil.canView(HIF_RESULT_DATASET, HIF_RESULT_DATASET.ID, HIF_RESULT_DATASET.USER_ID, HIF_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
 			CoreApi.getErrorResponseInvalidId(request, response);
 			return;
 		}
@@ -2631,6 +2637,10 @@ public class HIFApi {
 			return CoreApi.getErrorResponseInvalidId(request, response);
 		}
 
+		if (!AccessUtil.canView(HIF_RESULT_DATASET, HIF_RESULT_DATASET.ID, HIF_RESULT_DATASET.USER_ID, HIF_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
+			return CoreApi.getErrorResponseNotFound(request, response);
+		}
+
 		DSLContext create = DSL.using(JooqUtil.getJooqConfiguration());
 		Record2<Integer, String> gridInfo = create
 				.select(GRID_DEFINITION.ID, GRID_DEFINITION.TABLE_NAME)
@@ -2659,6 +2669,10 @@ public class HIFApi {
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
 			return CoreApi.getErrorResponseInvalidId(request, response);
+		}
+
+		if (!AccessUtil.canView(HIF_RESULT_DATASET, HIF_RESULT_DATASET.ID, HIF_RESULT_DATASET.USER_ID, HIF_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
+			return CoreApi.getErrorResponseNotFound(request, response);
 		}
 
 		Result<Record> hifRecords = DSL.using(JooqUtil.getJooqConfiguration())

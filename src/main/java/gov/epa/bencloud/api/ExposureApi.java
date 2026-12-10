@@ -40,6 +40,7 @@ import gov.epa.bencloud.api.model.ExposureTaskLog;
 import gov.epa.bencloud.api.model.HIFTaskConfig;
 import gov.epa.bencloud.api.model.HIFTaskLog;
 import gov.epa.bencloud.api.util.AirQualityUtil;
+import gov.epa.bencloud.api.util.AccessUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.ExposureUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
@@ -217,6 +218,11 @@ public class ExposureApi {
 			return;
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
+			CoreApi.getErrorResponseInvalidId(request, response);
+			return;
+		}
+
+		if (!AccessUtil.canView(EXPOSURE_RESULT_DATASET, EXPOSURE_RESULT_DATASET.ID, EXPOSURE_RESULT_DATASET.USER_ID, EXPOSURE_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
 			CoreApi.getErrorResponseInvalidId(request, response);
 			return;
 		}

@@ -76,6 +76,7 @@ import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.IncidenceUtil;
 import gov.epa.bencloud.api.util.ValuationUtil;
 import gov.epa.bencloud.api.util.UserIdUtil;
+import gov.epa.bencloud.api.util.AccessUtil;
 import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
 import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
@@ -152,6 +153,11 @@ public class ValuationApi {
 			return;
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
+			CoreApi.getErrorResponseInvalidId(request, response);
+			return;
+		}
+
+		if (!AccessUtil.canView(VALUATION_RESULT_DATASET, VALUATION_RESULT_DATASET.ID, VALUATION_RESULT_DATASET.USER_ID, VALUATION_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
 			CoreApi.getErrorResponseInvalidId(request, response);
 			return;
 		}
@@ -1865,6 +1871,10 @@ public class ValuationApi {
 		} catch (Exception e) {
 			e.printStackTrace();
 			return CoreApi.getErrorResponseInvalidId(request, response);
+		}
+
+		if (!AccessUtil.canView(VALUATION_RESULT_DATASET, VALUATION_RESULT_DATASET.ID, VALUATION_RESULT_DATASET.USER_ID, VALUATION_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
+			return CoreApi.getErrorResponseNotFound(request, response);
 		}
 		
 		Result<Record> hifRecords = DSL.using(JooqUtil.getJooqConfiguration())
