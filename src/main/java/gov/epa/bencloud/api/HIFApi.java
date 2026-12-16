@@ -73,7 +73,11 @@ import gov.epa.bencloud.api.model.ValidationMessage;
 import gov.epa.bencloud.api.util.AirQualityUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
+import gov.epa.bencloud.api.util.UserIdUtil;
+import gov.epa.bencloud.api.util.AccessUtil;
+import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.IncidenceDataset;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointGroupRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointRecord;
@@ -135,6 +139,11 @@ public class HIFApi {
 			return;
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
+			CoreApi.getErrorResponseInvalidId(request, response);
+			return;
+		}
+
+		if (!AccessUtil.canView(HIF_RESULT_DATASET, HIF_RESULT_DATASET.ID, HIF_RESULT_DATASET.USER_ID, HIF_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
 			CoreApi.getErrorResponseInvalidId(request, response);
 			return;
 		}
@@ -324,8 +333,11 @@ public class HIFApi {
 		
 			//TODO: Can we remove percentiles?
 			response.type("application/json");
-			hifRecords.formatJSON(response.raw().getWriter(),
+			java.io.Writer writer = response.raw().getWriter();
+			JsonEnvelopeUtil.startStreamedArray(response, writer);
+			hifRecords.formatJSON(writer,
 					new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			JsonEnvelopeUtil.endStreamedArray(writer);
 			
 		} catch(DataAccessException e) {
 			e.printStackTrace();
@@ -708,6 +720,8 @@ public class HIFApi {
 				.offset((page * rowsPerPage) - rowsPerPage)
 				.limit(rowsPerPage)
 				.fetch();
+
+		UserIdUtil.mask(hifRecords, HEALTH_IMPACT_FUNCTION.USER_ID, UserIdUtil.Viewer.of(userProfile));
 		
 		ObjectMapper mapper = new ObjectMapper();
 		ObjectNode data = mapper.createObjectNode();
@@ -2406,7 +2420,8 @@ public class HIFApi {
 		}
 		
 		response.type("application/json");
-		return groups;
+		// Return a String so the JSON envelope after-filter can wrap the array
+		return groups.toString();
 	}
 
 	/**
@@ -2497,6 +2512,8 @@ public class HIFApi {
 			return CoreApi.getErrorResponseNotFound(request, response);
 		}
 
+		UserIdUtil.mask(hifRecords, HEALTH_IMPACT_FUNCTION.USER_ID, UserIdUtil.Viewer.of(userProfile));
+
 		response.type("application/json");
 		return hifRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
 	}
@@ -2581,12 +2598,24 @@ public class HIFApi {
 					.or(HIF_RESULT_DATASET.USER_ID.eq(userId)));
 		}
 
-		Result<Record> hifDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
-				.select(HIF_RESULT_DATASET.asterisk())
+		// Explicit columns: omit the large task_log JSON
+		Result<? extends Record> hifDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
+				.select(HIF_RESULT_DATASET.ID
+						, HIF_RESULT_DATASET.TASK_UUID
+						, HIF_RESULT_DATASET.NAME
+						, HIF_RESULT_DATASET.POPULATION_DATASET_ID
+						, HIF_RESULT_DATASET.POPULATION_YEAR
+						, HIF_RESULT_DATASET.BASELINE_AQ_LAYER_ID
+						, HIF_RESULT_DATASET.SCENARIO_AQ_LAYER_ID
+						, HIF_RESULT_DATASET.USER_ID
+						, HIF_RESULT_DATASET.SHARING_SCOPE
+						, HIF_RESULT_DATASET.GRID_DEFINITION_ID)
 				.from(HIF_RESULT_DATASET)
 				.where(filterCondition)
 				.orderBy(HIF_RESULT_DATASET.NAME)
 				.fetch();
+
+		UserIdUtil.mask(hifDatasetRecords, HIF_RESULT_DATASET.USER_ID, UserIdUtil.Viewer.of(userProfile));
 
 		response.type("application/json");
 		return hifDatasetRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
@@ -2606,6 +2635,10 @@ public class HIFApi {
 			id = idParam.length() == 36 ? HIFApi.getHIFResultDatasetId(idParam) : Integer.valueOf(idParam);
 		} catch (IllegalArgumentException e) {
 			return CoreApi.getErrorResponseInvalidId(request, response);
+		}
+
+		if (!AccessUtil.canView(HIF_RESULT_DATASET, HIF_RESULT_DATASET.ID, HIF_RESULT_DATASET.USER_ID, HIF_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
+			return CoreApi.getErrorResponseNotFound(request, response);
 		}
 
 		DSLContext create = DSL.using(JooqUtil.getJooqConfiguration());
@@ -2636,6 +2669,10 @@ public class HIFApi {
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
 			return CoreApi.getErrorResponseInvalidId(request, response);
+		}
+
+		if (!AccessUtil.canView(HIF_RESULT_DATASET, HIF_RESULT_DATASET.ID, HIF_RESULT_DATASET.USER_ID, HIF_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
+			return CoreApi.getErrorResponseNotFound(request, response);
 		}
 
 		Result<Record> hifRecords = DSL.using(JooqUtil.getJooqConfiguration())
@@ -2672,6 +2709,8 @@ public class HIFApi {
 	 */
 	private static void setHealthImpactFunctionSortOrder(
 			String sortBy, Boolean descending, List<OrderField<?>> orderFields) {
+		// sortBy is client input: only ever use it as a validated, quoted identifier
+		sortBy = SortUtil.safeSortBy(sortBy);
 		
 		if (!"".equals(sortBy)) {
 			
@@ -2682,11 +2721,11 @@ public class HIFApi {
 			
 			switch (sortBy) {
 			case "endpoint_group_name":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			default:
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 			}
 			

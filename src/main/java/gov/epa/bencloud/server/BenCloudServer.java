@@ -19,6 +19,9 @@ import gov.epa.bencloud.server.jobs.JobsUtil;
 import gov.epa.bencloud.server.routes.ApiRoutes;
 import gov.epa.bencloud.server.tasks.TaskWorker;
 import gov.epa.bencloud.server.util.ApplicationUtil;
+import gov.epa.bencloud.server.util.CorsUtil;
+import gov.epa.bencloud.server.util.HostValidationUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import spark.Request;
 import spark.Service;
 import spark.Spark;
@@ -72,24 +75,22 @@ public class BenCloudServer {
 
 		benCloudService.options("/*",
 		        (request, response) -> {
-
-		            String accessControlRequestHeaders = request.headers("Access-Control-Request-Headers");
-		            if (accessControlRequestHeaders != null) {
-		                response.header("Access-Control-Allow-Headers", accessControlRequestHeaders);
-		            }
-
-		            String accessControlRequestMethod = request.headers("Access-Control-Request-Method");
-		            if (accessControlRequestMethod != null) {
-		                response.header("Access-Control-Allow-Methods", accessControlRequestMethod);
-		            }
-
+		            CorsUtil.applyPreflightHeaders(request, response);
 		            return "OK";
 		        });
 
 		final Config config = new BenCloudConfigFactory().build();
 
+		HostValidationUtil.logConfiguration();
+
 		benCloudService.before((request, response) -> {
-			response.header("Access-Control-Allow-Origin", "*");
+			// DNS rebinding defense: refuse requests addressed to a hostname that isn't ours
+			if (!HostValidationUtil.isRequestAllowed(request)) {
+				response.type("application/json");
+				benCloudService.halt(400, "{\"message\":\"Invalid Host header\"}");
+			}
+
+			CorsUtil.applyResponseHeaders(request, response);
 			response.header("Content-Security-Policy", "default-src 'self';");
 			
 			String p = request.pathInfo().toLowerCase();
@@ -104,6 +105,9 @@ public class BenCloudServer {
 		});
 		
 		benCloudService.after((request, response) -> {
+			// JSON hijacking defense: never return a bare top-level array from a GET
+			JsonEnvelopeUtil.wrapArrayBody(request, response);
+
 			String p = request.pathInfo().toLowerCase();
 			if(p != null && !p.contains("/completed") && !p.contains("/pending")) {
 				logAccess.info("{} RESPONSE {} {}, uid: {}, ismemberof: {}, status: {}", request.ip(),  request.requestMethod(), request.pathInfo(), request.headers("uid"), request.headers("ismemberof"), response.status());
