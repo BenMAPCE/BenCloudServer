@@ -15,6 +15,10 @@ include:
 # isolated from any previous builds.
 variables:
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  # Hostnames the API answers to (DNS rebinding defense), baked into the stage image's
+  # bencloud-server.properties. Stage images are promoted to prod by a separate
+  # deploy-only repo, so this list must cover prod as well as stage.
+  STAGE_PROD_ALLOWED_HOSTS: "stg.bencloud-stage.aws.epa.gov,benmapstg.epa.gov,prd.bencloud-prod.aws.epa.gov,benmap.epa.gov"
 
 before_script:
   - export GRADLE_USER_HOME=`pwd`/.gradle
@@ -52,6 +56,7 @@ build_stage_jars:
   script:
     - gradle shadowJar
     - cp build/libs/BenCloudServer.jar BenCloudServer.jar
+    - printf '\nallowed.hosts=%s\n' "$STAGE_PROD_ALLOWED_HOSTS" >> bencloud-server.properties
   cache:
     key: "$CI_COMMIT_REF_NAME"
     policy: push

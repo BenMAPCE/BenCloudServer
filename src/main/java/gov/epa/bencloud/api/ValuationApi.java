@@ -75,7 +75,11 @@ import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.api.util.IncidenceUtil;
 import gov.epa.bencloud.api.util.ValuationUtil;
+import gov.epa.bencloud.api.util.UserIdUtil;
+import gov.epa.bencloud.api.util.AccessUtil;
+import gov.epa.bencloud.api.util.SortUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointGroupRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.EndpointRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetValuationResultsRecord;
@@ -149,6 +153,11 @@ public class ValuationApi {
 			return;
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
+			CoreApi.getErrorResponseInvalidId(request, response);
+			return;
+		}
+
+		if (!AccessUtil.canView(VALUATION_RESULT_DATASET, VALUATION_RESULT_DATASET.ID, VALUATION_RESULT_DATASET.USER_ID, VALUATION_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
 			CoreApi.getErrorResponseInvalidId(request, response);
 			return;
 		}
@@ -295,7 +304,10 @@ public class ValuationApi {
 		
 		try {
 			response.type("application/json");
-			vfRecordsClean.formatJSON(response.raw().getWriter(), new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			java.io.Writer writer = response.raw().getWriter();
+			JsonEnvelopeUtil.startStreamedArray(response, writer);
+			vfRecordsClean.formatJSON(writer, new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			JsonEnvelopeUtil.endStreamedArray(writer);
 		} catch (Exception e) {
 			log.error("Error in Valuation export", e);
 		} finally {
@@ -569,6 +581,8 @@ public class ValuationApi {
 		} catch (DataAccessException e) {
 			log.error("Error getAllValuationFunctions", e);
 		}
+
+		UserIdUtil.mask(valuationRecords, VALUATION_FUNCTION.USER_ID, UserIdUtil.Viewer.of(userProfile));
 		
 		response.type("application/json");
 		return valuationRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
@@ -1781,12 +1795,22 @@ public class ValuationApi {
 					.or(VALUATION_RESULT_DATASET.USER_ID.eq(userId)));
 		}
 
-		Result<Record> valuationDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
-				.select(VALUATION_RESULT_DATASET.asterisk())
+		// Explicit columns: omit the large task_log JSON
+		Result<? extends Record> valuationDatasetRecords = DSL.using(JooqUtil.getJooqConfiguration())
+				.select(VALUATION_RESULT_DATASET.ID
+						, VALUATION_RESULT_DATASET.TASK_UUID
+						, VALUATION_RESULT_DATASET.HIF_RESULT_DATASET_ID
+						, VALUATION_RESULT_DATASET.NAME
+						, VALUATION_RESULT_DATASET.VARIABLE_DATASET_ID
+						, VALUATION_RESULT_DATASET.USER_ID
+						, VALUATION_RESULT_DATASET.SHARING_SCOPE
+						, VALUATION_RESULT_DATASET.GRID_DEFINITION_ID)
 				.from(VALUATION_RESULT_DATASET)
 				.where(filterCondition)
 				.orderBy(VALUATION_RESULT_DATASET.NAME)
 				.fetch();
+
+		UserIdUtil.mask(valuationDatasetRecords, VALUATION_RESULT_DATASET.USER_ID, UserIdUtil.Viewer.of(userProfile));
 
 		response.type("application/json");
 		return valuationDatasetRecords.formatJSON(new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
@@ -1847,6 +1871,10 @@ public class ValuationApi {
 		} catch (Exception e) {
 			e.printStackTrace();
 			return CoreApi.getErrorResponseInvalidId(request, response);
+		}
+
+		if (!AccessUtil.canView(VALUATION_RESULT_DATASET, VALUATION_RESULT_DATASET.ID, VALUATION_RESULT_DATASET.USER_ID, VALUATION_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
+			return CoreApi.getErrorResponseNotFound(request, response);
 		}
 		
 		Result<Record> hifRecords = DSL.using(JooqUtil.getJooqConfiguration())
@@ -1948,6 +1976,8 @@ public class ValuationApi {
 	 */
 	private static void setValuationFunctionSortOrder(
 			String sortBy, Boolean descending, List<OrderField<?>> orderFields) {
+		// sortBy is client input: only ever use it as a validated, quoted identifier
+		sortBy = SortUtil.safeSortBy(sortBy);
 		
 		if (!"".equals(sortBy)) {
 			
@@ -1958,30 +1988,31 @@ public class ValuationApi {
 			
 			switch (sortBy) {
 			case "name":
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "grid_definition_name":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "cell_count":
-				sortField = DSL.field(sortBy, Integer.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			case "mean_value":
-				sortField = DSL.field(sortBy, Double.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 
 			default:
-				sortField = DSL.field(sortBy, String.class.getName());
+				sortField = SortUtil.sortField(sortBy);
 				break;
 			}
 			
 			orderFields.add(sortField.sort(sortDirection));
 			
 		} else {
-			orderFields.add(DSL.field("name", String.class.getName()).sort(SortOrder.ASC));	
+			// "name" alone is ambiguous in this query's joins
+			orderFields.add(SortUtil.sortField("endpoint_group_name").sort(SortOrder.ASC));
 		}
 	}
 

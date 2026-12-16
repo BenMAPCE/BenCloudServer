@@ -40,10 +40,12 @@ import gov.epa.bencloud.api.model.ExposureTaskLog;
 import gov.epa.bencloud.api.model.HIFTaskConfig;
 import gov.epa.bencloud.api.model.HIFTaskLog;
 import gov.epa.bencloud.api.util.AirQualityUtil;
+import gov.epa.bencloud.api.util.AccessUtil;
 import gov.epa.bencloud.api.util.ApiUtil;
 import gov.epa.bencloud.api.util.ExposureUtil;
 import gov.epa.bencloud.api.util.HIFUtil;
 import gov.epa.bencloud.server.database.JooqUtil;
+import gov.epa.bencloud.server.util.JsonEnvelopeUtil;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.ExposureResultDatasetRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetExposureResultsRecord;
 import gov.epa.bencloud.server.database.jooq.data.tables.records.GetHifResultsRecord;
@@ -178,7 +180,8 @@ public class ExposureApi {
 		}
 		
 		response.type("application/json");
-		return groups;
+		// Return a String so the JSON envelope after-filter can wrap the array
+		return groups.toString();
 	}
 
 	/**
@@ -215,6 +218,11 @@ public class ExposureApi {
 			return;
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
+			CoreApi.getErrorResponseInvalidId(request, response);
+			return;
+		}
+
+		if (!AccessUtil.canView(EXPOSURE_RESULT_DATASET, EXPOSURE_RESULT_DATASET.ID, EXPOSURE_RESULT_DATASET.USER_ID, EXPOSURE_RESULT_DATASET.SHARING_SCOPE, id, userProfile)) {
 			CoreApi.getErrorResponseInvalidId(request, response);
 			return;
 		}
@@ -301,8 +309,11 @@ public class ExposureApi {
 			}
 		
 			response.type("application/json");
-			efRecords.formatJSON(response.raw().getWriter(),
+			java.io.Writer writer = response.raw().getWriter();
+			JsonEnvelopeUtil.startStreamedArray(response, writer);
+			efRecords.formatJSON(writer,
 					new JSONFormat().header(false).recordFormat(RecordFormat.OBJECT));
+			JsonEnvelopeUtil.endStreamedArray(writer);
 			
 		} catch(DataAccessException e) {
 			e.printStackTrace();

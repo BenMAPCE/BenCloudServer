@@ -159,6 +159,9 @@ spec:
             value: "$GEOSERVER_ADMIN_USER"
           - name: GEOSERVER_ADMIN_PASSWORD
             value: "$GEOSERVER_ADMIN_PASSWORD"
+          # Hostnames this API answers to (DNS rebinding defense): ingress host + public WAM host
+          - name: ALLOWED_HOSTS
+            value: "dev.bencloud-dev.aws.epa.gov,benmapdev.epa.gov"
         ports:
         - containerPort: 4567
       imagePullSecrets:
