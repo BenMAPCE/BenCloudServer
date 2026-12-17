@@ -1,5 +1,7 @@
 FROM amazoncorretto:17-al2023
 
+RUN dnf -y upgrade --refresh && dnf clean all && rm -rf /var/cache/dnf
+
 WORKDIR /bencloud
 
 COPY BenCloudServer.jar /bencloud/BenCloudServer.jar
